@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schemas/semantic-graph-v1.schema.json",
+  "title": "Atlas Semantic Graph v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "workspaceId", "revision", "nodes", "edges", "repositories", "coverage", "diagnostics"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "workspaceId": { "type": "string", "minLength": 1 },
+    "revision": { "type": "string", "minLength": 1 },
+    "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+    "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+    "repositories": { "type": "array", "items": { "$ref": "#/$defs/repositoryRevision" } },
+    "coverage": { "type": "array", "items": { "$ref": "#/$defs/coverage" } },
+    "diagnostics": { "type": "array", "items": { "$ref": "#/$defs/diagnostic" } }
+  },
+  "$defs": {
+    "nodeKind": { "enum": ["workspace", "system", "application", "repository", "service", "module", "package", "class", "interface", "type", "component", "function", "method", "api", "database", "queue", "external-service", "source-file", "variable", "enum"] },
+    "edgeKind": { "enum": ["contains", "imports", "calls", "implements", "extends", "reads", "writes", "publishes", "subscribes", "http-call", "rpc-call", "depends-on"] },
+    "jsonValue": { "type": ["null", "boolean", "number", "string", "array", "object"] },
+    "jsonObject": { "type": "object", "additionalProperties": { "$ref": "#/$defs/jsonValue" } },
+    "sourceLocation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repositoryId", "path", "startLine", "endLine", "contentDigest"],
+      "properties": {
+        "repositoryId": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "contentDigest": { "type": "string", "minLength": 1 }
+      }
+    },
+    "evidence": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "repositoryId", "analyzer"],
+      "properties": {
+        "kind": { "enum": ["source", "configuration", "inference"] },
+        "repositoryId": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "startLine": { "type": "integer", "minimum": 1 },
+        "endLine": { "type": "integer", "minimum": 1 },
+        "contentDigest": { "type": "string", "minLength": 1 },
+        "analyzer": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string" },
+        "observationIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "source" } }, "required": ["kind"] }, "then": { "required": ["path", "contentDigest"] } },
+        { "if": { "required": ["startLine"] }, "then": { "required": ["endLine", "path", "contentDigest"] } },
+        { "if": { "required": ["endLine"] }, "then": { "required": ["startLine", "path", "contentDigest"] } }
+      ]
+    },
+    "node": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "name", "attributes", "evidence"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/nodeKind" },
+        "name": { "type": "string", "minLength": 1 },
+        "repositoryId": { "type": "string", "minLength": 1 },
+        "language": { "type": "string", "minLength": 1 },
+        "parentId": { "type": "string", "minLength": 1 },
+        "source": { "$ref": "#/$defs/sourceLocation" },
+        "attributes": { "$ref": "#/$defs/jsonObject" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "source-file" } }, "required": ["kind"] }, "then": { "required": ["repositoryId"] } }
+      ]
+    },
+    "edge": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "source", "target", "kind", "evidence", "attributes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1 },
+        "target": { "type": "string", "minLength": 1 },
+        "kind": { "$ref": "#/$defs/edgeKind" },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } },
+        "attributes": { "$ref": "#/$defs/jsonObject" }
+      }
+    },
+    "repositoryRevision": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repositoryId", "name", "commit", "dirty", "fingerprint", "status"],
+      "properties": {
+        "repositoryId": { "type": "string", "minLength": 1 }, "name": { "type": "string", "minLength": 1 },
+        "commit": { "type": ["string", "null"] }, "dirty": { "type": ["boolean", "null"] },
+        "fingerprint": { "type": "string", "minLength": 1 }, "status": { "enum": ["ready", "analyzing", "failed"] }, "error": { "type": "string" }
+      },
+      "allOf": [{ "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] }, "then": { "required": ["error"] } }]
+    },
+    "coverage": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repositoryId", "language", "nodeKinds", "edgeKinds", "completeness", "reason"],
+      "properties": {
+        "repositoryId": { "type": "string", "minLength": 1 }, "language": { "type": "string", "minLength": 1 },
+        "nodeKinds": { "type": "array", "items": { "$ref": "#/$defs/nodeKind" }, "uniqueItems": true },
+        "edgeKinds": { "type": "array", "items": { "$ref": "#/$defs/edgeKind" }, "uniqueItems": true },
+        "completeness": { "enum": ["complete", "partial", "unsupported"] }, "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "diagnostic": {
+      "type": "object", "additionalProperties": false,
+      "required": ["repositoryId", "severity", "code", "message"],
+      "properties": {
+        "repositoryId": { "type": "string", "minLength": 1 }, "severity": { "enum": ["info", "warning", "error"] },
+        "code": { "type": "string", "minLength": 1 }, "message": { "type": "string", "minLength": 1 }, "path": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

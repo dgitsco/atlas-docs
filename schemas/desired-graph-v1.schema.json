@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://atlas.local/schemas/desired-graph-v1.schema.json",
+  "title": "Atlas Desired Graph v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "workspaceId", "title", "baseRevision", "status", "scopeIds", "operations", "requirements", "constraints"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" }, "id": { "type": "string", "minLength": 1 },
+    "workspaceId": { "type": "string", "minLength": 1 }, "title": { "type": "string", "minLength": 1 },
+    "baseRevision": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["DRAFT", "READY", "IMPLEMENTING", "ANALYZING", "SATISFIED", "PARTIAL", "DIVERGED", "FAILED", "UNKNOWN"] },
+    "scopeIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "operations": { "type": "array", "items": { "$ref": "#/$defs/operation" } },
+    "requirements": { "type": "array", "items": { "$ref": "#/$defs/requirement" } },
+    "constraints": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+  },
+  "$defs": {
+    "nodeKind": { "enum": ["workspace", "system", "application", "repository", "service", "module", "package", "class", "interface", "type", "component", "function", "method", "api", "database", "queue", "external-service", "source-file", "variable", "enum"] },
+    "edgeKind": { "enum": ["contains", "imports", "calls", "implements", "extends", "reads", "writes", "publishes", "subscribes", "http-call", "rpc-call", "depends-on"] },
+    "jsonValue": { "type": ["null", "boolean", "number", "string", "array", "object"] },
+    "jsonObject": { "type": "object", "additionalProperties": { "$ref": "#/$defs/jsonValue" } },
+    "draftNode": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "name", "attributes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 }, "kind": { "$ref": "#/$defs/nodeKind" }, "name": { "type": "string", "minLength": 1 },
+        "repositoryId": { "type": "string", "minLength": 1 }, "path": { "type": "string", "minLength": 1 },
+        "parentId": { "type": "string", "minLength": 1 }, "attributes": { "$ref": "#/$defs/jsonObject" }
+      }
+    },
+    "draftEdge": {
+      "type": "object", "additionalProperties": false, "required": ["id", "source", "target", "kind"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "source": { "type": "string", "minLength": 1 }, "target": { "type": "string", "minLength": 1 }, "kind": { "$ref": "#/$defs/edgeKind" } }
+    },
+    "requirement": {
+      "type": "object", "additionalProperties": false, "required": ["id", "description", "kind", "scopeIds"],
+      "properties": { "id": { "type": "string", "minLength": 1 }, "description": { "type": "string", "minLength": 1 }, "kind": { "enum": ["behavior", "architecture"] }, "scopeIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true } }
+    },
+    "operation": {
+      "oneOf": [
+        { "type": "object", "additionalProperties": false, "required": ["op", "node"], "properties": { "op": { "const": "add_node" }, "node": { "$ref": "#/$defs/draftNode" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "nodeId"], "properties": { "op": { "const": "remove_node" }, "nodeId": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "nodeId", "changes"], "properties": { "op": { "const": "modify_node" }, "nodeId": { "type": "string", "minLength": 1 }, "changes": { "type": "object", "additionalProperties": false, "minProperties": 1, "properties": { "name": { "type": "string", "minLength": 1 }, "attributes": { "$ref": "#/$defs/jsonObject" } } } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "edge"], "properties": { "op": { "const": "add_edge" }, "edge": { "$ref": "#/$defs/draftEdge" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "edgeId"], "properties": { "op": { "const": "remove_edge" }, "edgeId": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "requirement"], "properties": { "op": { "const": "requirement" }, "requirement": { "$ref": "#/$defs/requirement" } } },
+        { "type": "object", "additionalProperties": false, "required": ["op", "description", "scopeIds"], "properties": { "op": { "const": "refactor" }, "description": { "type": "string", "minLength": 1 }, "scopeIds": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true } } }
+      ]
+    }
+  }
+}

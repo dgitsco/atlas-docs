@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /atlas-docs/
+Sitemap: https://dgitsco.github.io/atlas-docs/sitemap.xml

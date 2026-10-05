@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Getting started with Atlas, its source-first architecture, and the current TypeScript and JavaScript prototype scope.">
+  <title>Guide · Atlas</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+  <link rel="canonical" href="https://dgitsco.github.io/atlas-docs/guide/">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to guide</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../" aria-label="Atlas overview">Atlas</a>
+      <nav aria-label="Main navigation">
+        <a href="../">Overview</a>
+        <a href="./" aria-current="page">Guide</a>
+        <a href="../api/">API</a>
+        <a href="https://github.com/dgitsco/atlas">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container docs-shell">
+    <aside class="docs-sidebar" aria-label="Guide contents">
+      <p class="eyebrow">Documentation</p>
+      <nav aria-label="Guide sections">
+        <a href="#getting-started">Getting started</a>
+        <a href="#architecture">How Atlas works</a>
+        <a href="#explore">Explore a repository</a>
+        <a href="#change-loop">Try the change loop</a>
+        <a href="#import">Import a graph</a>
+        <a href="#scope">Current scope</a>
+      </nav>
+    </aside>
+
+    <main class="docs-main" id="main">
+      <section class="section" aria-labelledby="guide-title">
+        <p class="eyebrow">Product guide <span class="badge">V1 prototype</span></p>
+        <h1 id="guide-title">See the shape of a codebase. Keep source in charge.</h1>
+        <p class="lead">Atlas is a local desktop environment for exploring source code as a semantic graph and describing proposed changes as separate intent. The graph is rebuilt from repository files; the canvas never edits those files directly.</p>
+        <p class="muted">This guide describes the current TypeScript and JavaScript vertical slice. It is not a promise that every item in the full product specification is implemented.</p>
+      </section>
+
+      <section class="section" id="getting-started" aria-labelledby="getting-started-title">
+        <p class="eyebrow">01 · Setup</p>
+        <h2 id="getting-started-title">Getting started</h2>
+        <div class="card">
+          <h3>Run from a checkout</h3>
+          <p>Atlas currently runs from its source checkout and requires Node.js 22 or later. No downloadable installer is available.</p>
+          <pre class="code-block"><code>npm ci
+npm start</code></pre>
+          <p>When the desktop app opens, add one or more local repository folders to the workspace. Atlas stores workspace membership, drafts, and presentation preferences in the app's user-data directory, separate from the repositories.</p>
+        </div>
+        <div class="card">
+          <h3>Get the checkout</h3>
+          <p>The Atlas application repository is private. If your GitHub account has access, clone it with:</p>
+          <pre class="code-block"><code>git clone https://github.com/dgitsco/atlas.git
+cd atlas</code></pre>
+          <p class="muted">Repository access is required. The project is unlicensed; no open-source license is granted.</p>
+        </div>
+        <div class="card">
+          <h3>Use the browser preview</h3>
+          <p>The preview is useful for viewing the interface. Source reading and fixture-agent execution need Electron and are unavailable in the browser preview.</p>
+          <pre class="code-block"><code>npm run preview
+# then open http://127.0.0.1:4173</code></pre>
+        </div>
+      </section>
+
+      <section class="section" id="architecture" aria-labelledby="architecture-title">
+        <p class="eyebrow">02 · Model</p>
+        <h2 id="architecture-title">How Atlas works</h2>
+        <p>Atlas keeps observed source facts and proposed intent in distinct models. Analysis produces an actual <a href="../api/#schemas">SemanticGraph</a> with evidence and coverage; visual edits produce a draft DesiredGraph. The intent compiler turns a reviewed draft into a ChangeSpecification. After an agent attempt, Atlas scans source again and reconciles the fresh graph against the draft.</p>
+        <div class="card">
+          <p class="eyebrow">The source-first loop</p>
+          <p><strong>Repository files → actual graph → separate draft → reviewed specification → source edit attempt → fresh scan → reconciliation</strong></p>
+          <p class="muted">A completed agent run is evidence that an attempt finished, not proof that behavior is correct. Behavioral requirements remain unknown without independent evidence.</p>
+        </div>
+        <p>The desktop main process manages workspace state and source access. Each repository is read and analyzed in an Electron utility process, away from the UI thread. Readers update after source saves while Atlas is open and stop when the window closes. There is no installed background daemon or remote model call in this build.</p>
+        <p>Atlas supports multiple repositories in one workspace. Within a repository, package manifests and folder structure help show modules and monorepo app/package boundaries. Heuristic boundaries are labeled with their evidence and confidence; they are not treated as definitive architecture declarations.</p>
+      </section>
+
+      <section class="section" id="explore" aria-labelledby="explore-title">
+        <p class="eyebrow">03 · Navigation</p>
+        <h2 id="explore-title">Explore from system to source</h2>
+        <p>Semantic zoom changes the level of detail while keeping the selected area in context.</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Level</th><th scope="col">What you see</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Workspace</th><td>Repositories and their top-level structure.</td></tr>
+              <tr><th scope="row">Modules</th><td>Packages, services, directories, and their static relationships.</td></tr>
+              <tr><th scope="row">Symbols</th><td>Supported declarations such as classes, functions, interfaces, and types.</td></tr>
+              <tr><th scope="row">Source</th><td>Read-only source with locations and evidence from the analyzed repository.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>Import and call relationships are static analysis results, not runtime traces. Calls are reported only where the analyzer can resolve them; missing call edges alone do not prove that a call does not exist.</p>
+      </section>
+
+      <section class="section" id="change-loop" aria-labelledby="change-loop-title">
+        <p class="eyebrow">04 · Prototype workflow</p>
+        <h2 id="change-loop-title">Try the change loop safely</h2>
+        <p>The checked-in TypeScript fixture is a disposable example used by the local fixture adapter. It demonstrates how Atlas separates actual source from desired changes:</p>
+        <ol>
+          <li>Open the fixture in the desktop app and search for <code>PaymentService</code>.</li>
+          <li>Start from the sample draft for <code>fraudCheck</code> in <code>src/fraudCheck.ts</code>, or describe another desired declaration in the fixture.</li>
+          <li>Review the generated ChangeSpecification and prompt before running anything.</li>
+          <li>Run the fixture adapter, inspect the reported source edit, and let Atlas perform a fresh scan.</li>
+          <li>Review reconciliation. A requirement can be satisfied, missing, diverged, partial, or unknown depending on fresh source evidence and analyzer coverage.</li>
+        </ol>
+        <div class="card">
+          <p><strong>Fixture adapter limits</strong></p>
+          <p>The mock adapter only adds a new TypeScript class, function, interface, or type declaration inside the disposable fixture. It refuses ordinary workspace repositories and existing target files. It makes no model call and runs no behavioral tests; production agent providers are future work.</p>
+        </div>
+      </section>
+
+      <section class="section" id="import" aria-labelledby="import-title">
+        <p class="eyebrow">05 · CLI</p>
+        <h2 id="import-title">Export a repository graph</h2>
+        <p>From the application checkout, run the importer against a local repository and a separate output directory:</p>
+        <pre class="code-block"><code>npm run import -- /path/to/repository /path/to/export-directory</code></pre>
+        <p>The importer reads and analyzes the repository without running its scripts. It writes three generated files named after the repository directory:</p>
+        <ul>
+          <li><code>&lt;name&gt;.semantic-graph.json</code> — the v1 semantic graph, when available.</li>
+          <li><code>&lt;name&gt;.atlas.json</code> — the v0.1 compatibility architecture export.</li>
+          <li><code>&lt;name&gt;.atlas-index.json</code> — the v0.1 compatibility index.</li>
+        </ul>
+        <p>These are derived exports, not source-of-truth files to maintain in Git. The importer refuses to overwrite existing output files.</p>
+      </section>
+
+      <section class="section" id="scope" aria-labelledby="scope-title">
+        <p class="eyebrow">06 · Boundaries</p>
+        <h2 id="scope-title">Current analysis scope</h2>
+        <div class="card">
+          <h3>Supported symbol analysis</h3>
+          <p>The current adapter extracts declarations and conservative static relationships from JavaScript and TypeScript files. It includes source evidence and marks incomplete analysis with diagnostics and coverage information. Syntax errors or files that cannot be read can make coverage partial.</p>
+        </div>
+        <div class="card">
+          <h3>Inventory is broader than symbol support</h3>
+          <p>Other files may appear in repository inventory without extracted symbols. Python, Go, Rust, and Kotlin analyzers are planned work. Swift is outside the specified V1 language list; other languages and file formats are not promised semantic support.</p>
+        </div>
+        <div class="card">
+          <h3>Not yet implemented</h3>
+          <p>Production coding-agent providers, cross-repository HTTP/RPC inference, fully incremental dependency invalidation, comprehensive Git ignore handling, large-workspace performance claims, installers, signing, and automatic updates remain future work. Static analysis cannot establish runtime behavior, and incomplete or unsupported analysis cannot prove that a fact is absent.</p>
+        </div>
+        <p>For the full product target and detailed schemas, see the <a href="https://github.com/dgitsco/atlas/blob/main/docs/specs/visual-code-architecture-v1-spec.md">V1 specification</a> and <a href="../api/#schemas">API schema reference</a>. The application repository and specification require GitHub access.</p>
+      </section>
+
+      <section class="section" aria-label="Next steps">
+        <a class="button" href="../api/">Explore the API contracts</a>
+        <a class="button" href="../">Back to Atlas overview</a>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="container"><p>Atlas · Local source exploration and change intent.</p></div>
+  </footer>
+</body>
+</html>

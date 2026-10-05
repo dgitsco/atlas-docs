@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Atlas TypeScript API reference for semantic graphs, graph projection, desired-state drafts, source analysis, and the local Electron bridge.">
+  <title>API reference · Atlas</title>
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  <script src="../assets/site.js" defer></script>
+  <link rel="canonical" href="https://dgitsco.github.io/atlas-docs/api/">
+</head>
+<body>
+  <a class="skip-link" href="#api-content">Skip to API reference</a>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="../" aria-label="Atlas overview">Atlas</a>
+      <nav aria-label="Main navigation">
+        <a href="../">Overview</a>
+        <a href="../guide/">Guide</a>
+        <a href="./" aria-current="page">API</a>
+        <a href="https://github.com/dgitsco/atlas">GitHub <span class="muted">(Repository access required)</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container docs-shell">
+      <aside class="docs-sidebar" aria-label="On this page">
+        <p class="eyebrow">Reference</p>
+        <nav>
+          <a href="#status">Status and scope</a>
+          <a href="#quick-start">Quick start</a>
+          <a href="#contracts">Data contracts</a>
+          <a href="#core">Portable core</a>
+          <a href="#reader">Repository reader</a>
+          <a href="#analyzers">Analyzer adapter</a>
+          <a href="#agent-contract">Agent contract</a>
+          <a href="#desktop">Electron bridge</a>
+          <a href="#reconciliation">Coverage and reconciliation</a>
+          <a href="#schemas">Versioned schemas</a>
+        </nav>
+      </aside>
+
+      <main class="docs-main" id="api-content">
+        <section class="section" id="top">
+          <p class="eyebrow">Atlas · API</p>
+          <h1>API reference</h1>
+          <p class="lead">The current code exposes TypeScript graph and intent functions, a local repository reader, an analyzer adapter contract, and a context-isolated Electron bridge.</p>
+          <div class="card" id="status">
+            <span class="badge">Internal · experimental</span>
+            <p>These interfaces describe the implementation in this project and may change. Atlas does not currently provide a REST API or hosted service endpoint. The Electron bridge is for the app’s own renderer, and the core library is built from the repository source; neither is published as a stable third-party SDK.</p>
+          </div>
+        </section>
+
+        <section class="section" id="quick-start">
+          <h2>Quick start: source to intent</h2>
+          <p>From the repository root, install dependencies and build the TypeScript contracts with <code>npm ci</code> and <code>npm run build</code>. Save the example as <code>example.mjs</code> in that root directory, then run <code>node example.mjs</code>. It reads the bundled fixture, composes a workspace graph, creates a separate draft, compiles an agent request, and reconciles the draft against the current source facts.</p>
+          <div class="code-block">
+            <pre><code>import path from 'node:path';
+import { RepositoryReader } from './src/indexer/reader.mjs';
+import {
+  composeWorkspace,
+  createDraft,
+  compileIntent,
+  reconcile,
+} from './dist/packages/core/index.js';
+
+const repository = {
+  id: 'fixture',
+  name: 'TypeScript fixture',
+  path: path.resolve('fixtures/typescript-basic'),
+  fixture: true,
+};
+const workspace = {
+  schemaVersion: '1.0.0',
+  id: 'example',
+  name: 'Example workspace',
+  repositories: [repository],
+};
+const reader = new RepositoryReader({
+  root: repository.path,
+  repositoryId: repository.id,
+  workspaceId: workspace.id,
+  name: repository.name,
+});
+
+try {
+  await reader.scan();
+  const actual = composeWorkspace(workspace, [reader.graph]);
+  const draft = createDraft(actual, 'draft:fraud-check', 'Add fraudCheck');
+  draft.scopeIds = [`repo:${repository.id}`];
+  draft.operations.push({
+    op: 'add_node',
+    node: {
+      id: 'draft-node:fraud-check',
+      kind: 'function',
+      name: 'fraudCheck',
+      repositoryId: repository.id,
+      path: 'src/fraudCheck.ts',
+      attributes: {},
+    },
+  });
+
+  const request = compileIntent(actual, draft);
+  const before = reconcile(actual, draft);
+  console.log(request.summary, before.status); // Add fraudCheck, usually "missing"
+} finally {
+  await reader.close();
+}</code></pre>
+          </div>
+          <p class="muted">The example reports current graph evidence only. After an implementation changes source, scan and compose a new graph, then call <code>reconcile(updatedGraph, draft, actual)</code>. A fixture-agent completion event alone does not prove the draft was satisfied.</p>
+        </section>
+
+        <section class="section" id="contracts">
+          <h2>Data contracts</h2>
+          <p>The contracts are versioned separately because source facts, requested state, and instructions to an implementation agent have different authority.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Type</th><th scope="col">Meaning</th><th scope="col">Important fields</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>SemanticGraph</code></th><td>What analysis currently found in a workspace.</td><td><code>schemaVersion</code>, <code>workspaceId</code>, <code>revision</code>, <code>nodes</code>, <code>edges</code>, repository revisions, coverage, diagnostics.</td></tr>
+                <tr><th scope="row"><code>DesiredGraph</code></th><td>A saved proposal, separate from actual source facts.</td><td><code>baseRevision</code>, <code>scopeIds</code>, desired operations, requirements, constraints, lifecycle status.</td></tr>
+                <tr><th scope="row"><code>ChangeSpecification</code></th><td>A deterministic request compiled for an implementation agent.</td><td>Summary, scope, operations, requirements, constraints, acceptance criteria, source context, readable prompt.</td></tr>
+                <tr><th scope="row"><code>VisibleGraph</code></th><td>A zoomed, filtered projection for rendering.</td><td>Visible nodes/edges, aggregate counts, total, truncation flag, breadcrumbs.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Source facts</h3>
+          <p><code>SemanticNode</code> uses a stable <code>id</code>, <code>kind</code>, and <code>name</code>, with optional repository, language, parent, and source location. <code>attributes</code> holds JSON data; <code>evidence</code> explains the fact. A <code>SemanticEdge</code> names source and target node IDs, a typed relationship, evidence, and attributes. Import edges can carry <code>usage: "runtime" | "type_only" | "mixed"</code>.</p>
+          <p><code>NodeKind</code> values are <code>workspace</code>, <code>system</code>, <code>application</code>, <code>repository</code>, <code>service</code>, <code>module</code>, <code>package</code>, <code>class</code>, <code>interface</code>, <code>type</code>, <code>component</code>, <code>function</code>, <code>method</code>, <code>api</code>, <code>database</code>, <code>queue</code>, <code>external-service</code>, <code>source-file</code>, <code>variable</code>, and <code>enum</code>. <code>EdgeKind</code> values are <code>contains</code>, <code>imports</code>, <code>calls</code>, <code>implements</code>, <code>extends</code>, <code>reads</code>, <code>writes</code>, <code>publishes</code>, <code>subscribes</code>, <code>http-call</code>, <code>rpc-call</code>, and <code>depends-on</code>. Projection detail levels are <code>workspace</code>, <code>modules</code>, <code>symbols</code>, and <code>source</code>.</p>
+          <p><code>SourceLocation</code> carries repository ID, relative path, 1-based start/end lines, and content digest. <code>Evidence</code> identifies source, configuration, or inference evidence and its analyzer. Evidence with <code>kind: "source"</code> requires a path and content digest; its line range is optional.</p>
+          <p><code>AnalysisCoverage</code> says which node and edge kinds an analyzer covers for a repository and language, and whether that coverage is <code>complete</code>, <code>partial</code>, or <code>unsupported</code>. Absence is only conclusive where coverage supports that claim.</p>
+
+          <h3>Desired state and operations</h3>
+          <p><code>DesiredGraph.status</code> is one of <code>DRAFT</code>, <code>READY</code>, <code>IMPLEMENTING</code>, <code>ANALYZING</code>, <code>SATISFIED</code>, <code>PARTIAL</code>, <code>DIVERGED</code>, <code>FAILED</code>, or <code>UNKNOWN</code>. The graph also stores a title and the source revision it was based on.</p>
+          <p>Operations are a discriminated union: <code>add_node</code>, <code>remove_node</code>, <code>modify_node</code>, <code>add_edge</code>, <code>remove_edge</code>, <code>requirement</code>, and <code>refactor</code>. Requirements have a description, <code>behavior</code> or <code>architecture</code> kind, and scoped node IDs.</p>
+          <p><code>ReconciliationReport</code> carries draft, base, and actual revision IDs; a stale flag; an aggregate status; and <code>CriterionResult[]</code>. Each criterion has its own status, description, explanation, matched node/edge IDs, and evidence.</p>
+        </section>
+
+        <section class="section" id="core">
+          <h2>Portable graph core</h2>
+          <p>Import these functions from <code>dist/packages/core/index.js</code> after building. Their implementation has no Node.js or Electron dependency, so the compiled module can also be loaded by a browser renderer.</p>
+
+          <article class="card" id="fingerprint">
+            <h3><code>fingerprint(value)</code></h3>
+            <pre><code>fingerprint(value: unknown): string</code></pre>
+            <p>Returns a lowercase SHA-256 hex digest of canonical JSON. Object keys are sorted; array order is preserved. Values must be plain JSON-compatible data with finite numbers. It throws for cycles, <code>undefined</code>, non-finite numbers, and non-plain objects.</p>
+          </article>
+
+          <article class="card" id="compose-workspace">
+            <h3><code>composeWorkspace(config, graphs)</code></h3>
+            <pre><code>composeWorkspace(
+  config: WorkspaceConfig,
+  graphs: SemanticGraph[],
+): SemanticGraph</code></pre>
+            <p>Combines per-repository graphs under a workspace root (<code>root:&lt;workspaceId&gt;</code>) and stable repository roots (<code>repo:&lt;repositoryId&gt;</code>). Nodes and edges are sorted; colliding node IDs are repository-qualified. Configured repositories with no graph remain present with an analyzing revision and unsupported coverage. A graph that refers to an unconfigured repository or an unknown edge endpoint is rejected.</p>
+          </article>
+
+          <article class="card" id="project-graph">
+            <h3><code>projectGraph(graph, options)</code></h3>
+            <pre><code>projectGraph(
+  graph: SemanticGraph,
+  options: ProjectionOptions,
+): VisibleGraph</code></pre>
+            <p><code>options.level</code> is <code>workspace</code>, <code>modules</code>, <code>symbols</code>, or <code>source</code>. Optional <code>focusId</code> scopes the view, <code>query</code> filters it while retaining visible ancestors, and <code>maxNodes</code> caps output (default 1000, minimum 1). Hidden descendants map to their nearest visible ancestor; edges that collapse to self-edges are omitted, while remaining edges aggregate by endpoints and relationship kind. The result reports the uncapped total, truncation, descendant counts, and focus breadcrumbs.</p>
+          </article>
+
+          <article class="card" id="create-draft">
+            <h3><code>createDraft(graph, id, title?)</code></h3>
+            <pre><code>createDraft(
+  graph: SemanticGraph,
+  id: string,
+  title?: string,
+): DesiredGraph</code></pre>
+            <p>Creates an empty <code>DRAFT</code> anchored to <code>graph.revision</code>. The default title is <code>Untitled change</code>; initial scope is the workspace root when available, otherwise the first repository root.</p>
+          </article>
+
+          <article class="card" id="compile-intent">
+            <h3><code>compileIntent(graph, draft)</code></h3>
+            <pre><code>compileIntent(
+  graph: SemanticGraph,
+  draft: DesiredGraph,
+): ChangeSpecification</code></pre>
+            <p>Validates the workspace, base revision, and operation references; stale drafts and invalid references throw. The result has a deterministic ID, sorted scope/context, acceptance criteria, a readable prompt, and only source locations available in the selected scope. Behavioral criteria are marked <code>manual</code>; structural criteria are <code>static</code>.</p>
+          </article>
+
+          <article class="card" id="reconcile">
+            <h3><code>reconcile(graph, draft, baseGraph?)</code></h3>
+            <pre><code>reconcile(
+  graph: SemanticGraph,
+  draft: DesiredGraph,
+  baseGraph?: SemanticGraph,
+): ReconciliationReport</code></pre>
+            <p>Checks desired operations against actual graph facts. Desired node IDs are not treated as source IDs: node matching uses repository, path when supplied, name, and kind, and requires an unambiguous current source-backed result. Added relationships map draft endpoints to actual IDs and compare exact relationship kinds. The report includes per-criterion explanations/evidence, base and actual revisions, and a <code>stale</code> flag. A matching baseline can help check stale remove/modify requests.</p>
+          </article>
+        </section>
+
+        <section class="section" id="reader">
+          <h2>Local repository reader</h2>
+          <p><code>RepositoryReader</code> is a Node.js module in <code>src/indexer/reader.mjs</code>. It scans bounded repository files, builds the semantic graph, and can watch for changes. It is an application implementation API, not part of the browser-safe core.</p>
+          <div class="code-block">
+            <pre><code>new RepositoryReader({
+  root: string,
+  cacheDirectory?: string,
+  key?: string,                 // default "workspace"
+  repositoryId?: string,        // default key
+  workspaceId?: string,         // default "workspace"
+  name?: string,
+  onEvent?: (event) =&gt; void,
+  maxFiles?: number,            // default 2000
+  maxBytes?: number,            // default 2 MiB per file
+  maxDepth?: number,            // default 40
+})</code></pre>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Member</th><th scope="col">Behavior</th><th scope="col">Returns</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>await reader.scan()</code></th><td>Runs one bounded scan and updates <code>reader.graph</code>, <code>reader.document</code>, and <code>reader.summary</code>.</td><td>Legacy Atlas v0.1 index document.</td></tr>
+                <tr><th scope="row"><code>await reader.start()</code></th><td>Canonicalizes the root, starts the file watcher, and runs the initial scan. Events arrive through <code>onEvent</code>.</td><td><code>Promise&lt;void&gt;</code></td></tr>
+                <tr><th scope="row"><code>await reader.rescan()</code></th><td>Schedules and waits for a fresh scan unless the reader is closed.</td><td><code>Promise&lt;void&gt;</code></td></tr>
+                <tr><th scope="row"><code>await reader.close()</code></th><td>Stops the watcher, cancels pending work, and waits for the active scan to finish.</td><td><code>Promise&lt;void&gt;</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Reader callbacks receive <code>{ type: "scanning" }</code>, <code>{ type: "snapshot", index, document, summary, graph }</code>, or <code>{ type: "error", message }</code>. When Git file listing is available, scanning uses tracked and untracked non-ignored files; the fallback applies bounded hidden/generated-file exclusions. The current reader does not claim full Git ignore behavior in every environment.</p>
+        </section>
+
+        <section class="section" id="analyzers">
+          <h2>Analyzer adapter</h2>
+          <p>The shared <code>LanguageAnalyzer</code> contract accepts a <code>RepositoryContext</code> containing <code>repositoryId</code>, <code>name</code>, <code>root</code>, and <code>workspaceId</code>; <code>analyzeRepository(context)</code> returns <code>Promise&lt;SemanticGraph&gt;</code>. Adapters declare an ID, version, and supported languages.</p>
+          <p><code>createTypeScriptAnalyzer(bridge)</code> from <code>packages/analyzer-typescript/index.ts</code> binds this contract to the Node-side semantic bridge:</p>
+          <div class="code-block">
+            <pre><code>createTypeScriptAnalyzer(
+  bridge: (context: RepositoryContext) =&gt; Promise&lt;SemanticGraph&gt;,
+): TypeScriptAnalyzerAdapter</code></pre>
+          </div>
+          <p>The returned adapter has <code>canAnalyze(path: string): boolean</code> and recognizes TypeScript/JavaScript extensions (<code>.ts</code>, <code>.tsx</code>, <code>.mts</code>, <code>.cts</code>, <code>.js</code>, <code>.jsx</code>, <code>.mjs</code>, <code>.cjs</code>). The current implementation lives in <code>src/indexer</code>; Go, Python, Rust, and Kotlin adapters and cross-repository runtime inference are not implemented.</p>
+          <p>The Node-side <code>buildSemanticGraph(root, index, options)</code> helper in <code>src/indexer/semantic.mjs</code> translates the reader’s generated index to <code>SemanticGraph</code>. Options include repository/workspace IDs and name, plus <code>incompleteSymbolFiles</code> and <code>fileLimitReached</code> so the graph can report partial coverage accurately. This function and the surrounding index format are internal implementation interfaces.</p>
+        </section>
+
+        <section class="section" id="agent-contract">
+          <h2>Implementation-agent contract</h2>
+          <p>The shared model defines a streaming interface for future integrations:</p>
+          <div class="code-block">
+            <pre><code>interface CodingAgent {
+  id: string;
+  implement(
+    request: ChangeSpecification,
+    context: { workspace: WorkspaceConfig; signal: AbortSignal },
+  ): AsyncIterable&lt;AgentEvent&gt;;
+}</code></pre>
+          </div>
+          <p>An <code>AgentEvent</code> has a required message and a type from <code>planning</code>, <code>file_changed</code>, <code>test_run</code>, <code>message</code>, <code>completed</code>, <code>failed</code>, or <code>canceled</code>; <code>path</code>, <code>diff</code>, and <code>success</code> are optional. Events describe the attempt. Re-analysis and reconciliation provide evidence about resulting source. The current desktop bridge exposes only a constrained local fixture adapter, not a production coding-agent provider.</p>
+        </section>
+
+        <section class="section" id="desktop">
+          <h2>Local Electron bridge</h2>
+          <p>The sandboxed renderer receives <code>window.atlasDesktop</code> through the preload script. Calls are local IPC requests to the app process; they are not HTTP endpoints. This bridge is intentionally narrow and should not be imported by library consumers.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Method</th><th scope="col">Input</th><th scope="col">Result</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>getWorkspace()</code></th><td>None</td><td>Workspace state: workspace config, presentation state, drafts, composed graph.</td></tr>
+                <tr><th scope="row"><code>renameWorkspace(name)</code></th><td>Non-empty string, at most 120 characters</td><td>Updated workspace state.</td></tr>
+                <tr><th scope="row"><code>openRepository()</code></th><td>None; opens a native directory picker</td><td>Updated state with <code>canceled</code> and <code>repositoryId</code>, or <code>{ canceled: true }</code>.</td></tr>
+                <tr><th scope="row"><code>removeRepository(id)</code></th><td>Repository ID</td><td>Updated workspace state; rejects while the fixture agent is running.</td></tr>
+                <tr><th scope="row"><code>saveWorkspaceState(value)</code></th><td><code>{ drafts, presentation }</code></td><td><code>Promise&lt;void&gt;</code>; validates drafts and bounds saved state.</td></tr>
+                <tr><th scope="row"><code>readSource(reference)</code></th><td><code>{ repositoryId, path, contentDigest? }</code></td><td><code>{ repositoryId, path, text, contentDigest, stale }</code> for an authorized graph path.</td></tr>
+                <tr><th scope="row"><code>rescanWorkspace()</code></th><td>None</td><td><code>{ started: true }</code>; scanning progress arrives as an event.</td></tr>
+                <tr><th scope="row"><code>loadFixture()</code></th><td>None</td><td>Workspace state plus a disposable fixture repository ID.</td></tr>
+                <tr><th scope="row"><code>runFixtureAgent(request)</code></th><td>A saved, reviewed <code>ChangeSpecification</code></td><td><code>{ started: true }</code>; emits agent events. The adapter only writes declared fixture paths.</td></tr>
+                <tr><th scope="row"><code>cancelAgent()</code></th><td>None</td><td><code>{ canceled: true }</code>.</td></tr>
+                <tr><th scope="row"><code>onWorkspaceEvent(callback)</code></th><td>Callback receiving workspace/agent events</td><td>Unsubscribe function.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Workspace events include snapshots with a workspace and graph, repository analysis notifications, errors, and fixture-agent events. Agent event types are <code>planning</code>, <code>file_changed</code>, <code>test_run</code>, <code>message</code>, <code>completed</code>, <code>failed</code>, and <code>canceled</code>. An event describes progress; it is not reconciliation evidence.</p>
+        </section>
+
+        <section class="section" id="reconciliation">
+          <h2>Coverage and reconciliation semantics</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Status</th><th scope="col">Meaning</th></tr></thead>
+              <tbody>
+                <tr><th scope="row"><code>satisfied</code></th><td>Current source-backed graph facts prove the criterion.</td></tr>
+                <tr><th scope="row"><code>missing</code></th><td>A desired fact is absent and complete coverage can establish that absence.</td></tr>
+                <tr><th scope="row"><code>diverged</code></th><td>A current, unambiguous fact conflicts with the desired identity or value.</td></tr>
+                <tr><th scope="row"><code>partial</code></th><td>Some criteria are satisfied while other criteria remain missing or unknown.</td></tr>
+                <tr><th scope="row"><code>unknown</code></th><td>Evidence, coverage, freshness, or matching is insufficient to prove the result.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Absent facts with partial or unsupported coverage remain unknown. Failed or stale repository analysis, ambiguous matches, and natural-language behavior requirements also cannot establish success. Current source-backed observations can still prove individual static criteria. Type-only imports are recorded as imports but do not prove a runtime call. Reconciliation consumes source graphs; it does not trust agent completion or process exit status as proof.</p>
+          <p><code>compileIntent</code> rejects a draft whose <code>baseRevision</code> differs from the current graph. <code>reconcile</code> can inspect a newer graph and reports <code>stale: true</code>; supplying the graph the draft was based on lets removal checks compare against that baseline. Behavioral requirements still need independent test/runtime evidence that this slice does not produce.</p>
+        </section>
+
+        <section class="section" id="schemas">
+          <h2>Versioned schema downloads</h2>
+          <p>Each schema is self-contained and versioned at <code>1.0.0</code>. Use the matching document kind when persisting or validating JSON.</p>
+          <div class="card">
+            <ul>
+              <li><a class="button" href="../schemas/semantic-graph-v1.schema.json" download>SemanticGraph v1 schema</a></li>
+              <li><a class="button" href="../schemas/desired-graph-v1.schema.json" download>DesiredGraph v1 schema</a></li>
+              <li><a class="button" href="../schemas/change-specification-v1.schema.json" download>ChangeSpecification v1 schema</a></li>
+              <li><a class="button" href="../schemas/workspace-v1.schema.json" download>Workspace v1 schema</a></li>
+            </ul>
+          </div>
+          <p class="muted">These downloads document the public-facing format of this experimental build. The GitHub source repository is access-controlled.</p>
+        </section>
+
+        <footer class="site-footer">
+          <p>Atlas API reference · experimental interfaces · <a href="https://github.com/dgitsco/atlas">Source repository</a> <span class="muted">(Repository access required)</span></p>
+        </footer>
+      </main>
+  </div>
+</body>
+</html>

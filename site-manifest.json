@@ -1,0 +1,23 @@
+{
+  "applicationVersion": "0.2.0",
+  "schemaVersion": "1.0.0",
+  "siteUrl": "https://dgitsco.github.io/atlas-docs/",
+  "files": [
+    ".nojekyll",
+    "404.html",
+    "README.md",
+    "api/index.html",
+    "assets/favicon.svg",
+    "assets/site.css",
+    "assets/site.js",
+    "guide/index.html",
+    "index.html",
+    "robots.txt",
+    "schemas/change-specification-v1.schema.json",
+    "schemas/desired-graph-v1.schema.json",
+    "schemas/semantic-graph-v1.schema.json",
+    "schemas/workspace-v1.schema.json",
+    "site-manifest.json",
+    "sitemap.xml"
+  ]
+}
