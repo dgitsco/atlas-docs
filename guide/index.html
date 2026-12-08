@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Getting started with Atlas, its source-first architecture, and the current TypeScript and JavaScript prototype scope.">
+  <meta name="description" content="Set up Atlas v0.2.0, open a local TypeScript or JavaScript repository, and trace a graph relationship back to source.">
   <title>Guide · Atlas</title>
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/site.css">
@@ -30,7 +30,7 @@
       <nav aria-label="Guide sections">
         <a href="#getting-started">Getting started</a>
         <a href="#architecture">How Atlas works</a>
-        <a href="#explore">Explore a repository</a>
+        <a href="#explore">First workflow</a>
         <a href="#change-loop">Try the change loop</a>
         <a href="#import">Import a graph</a>
         <a href="#scope">Current scope</a>
@@ -42,7 +42,8 @@
         <p class="eyebrow">Product guide <span class="badge">V1 prototype</span></p>
         <h1 id="guide-title">See the shape of a codebase. Keep source in charge.</h1>
         <p class="lead">Atlas is a local desktop environment for exploring source code as a semantic graph and describing proposed changes as separate intent. The graph is rebuilt from repository files; the canvas never edits those files directly.</p>
-        <p class="muted">This guide describes the current TypeScript and JavaScript vertical slice. It is not a promise that every item in the full product specification is implemented.</p>
+        <p class="muted">This guide covers the TypeScript and JavaScript workflow in Atlas v0.2.0.</p>
+        <p><a href="#explore">Start with one repository and follow a relationship to source</a>.</p>
       </section>
 
       <section class="section" id="getting-started" aria-labelledby="getting-started-title">
@@ -84,8 +85,14 @@ cd atlas</code></pre>
       </section>
 
       <section class="section" id="explore" aria-labelledby="explore-title">
-        <p class="eyebrow">03 · Navigation</p>
-        <h2 id="explore-title">Explore from system to source</h2>
+        <h2 id="explore-title">Follow your first relationship to source</h2>
+        <p>Use the desktop app and a small local JavaScript or TypeScript repository with a function and an import or call you recognize. If you need to launch Atlas, follow <a href="#getting-started">Getting started</a>. This workflow reads source and requires no agent or draft.</p>
+        <ol>
+          <li><strong>Open the repository.</strong> Choose <strong>Add repository</strong> in the top bar and select the repository folder. Wait for the top bar to count it among the analyzed repositories.</li>
+          <li><strong>Find a function.</strong> Select the repository in the workspace sidebar, then choose <strong>Symbols</strong> under <strong>Detail level</strong>. Type the function name into <strong>Search workspace</strong> and select its box. Open the <strong>Selection</strong> tab and click the file-and-line link under <strong>Source surface</strong> to read the definition.</li>
+          <li><strong>Read the evidence for a relationship.</strong> Clear <strong>Search workspace</strong> to restore the surrounding graph. Select a nearby <code>imports</code> or <code>calls</code> connection. In <strong>Selection</strong>, check the endpoints and relationship type, then open an attached file-and-line link to read the source behind it. If a connection has no attached location, try another one.</li>
+        </ol>
+        <p>You’re done when you can point to the file and line that explain a connection on the graph. If Atlas says the file changed since analysis, choose <strong>Rescan</strong>, wait for the scan to finish, and reopen the evidence.</p>
         <p>Semantic zoom changes the level of detail while keeping the selected area in context.</p>
         <div class="table-wrap">
           <table>
@@ -99,6 +106,7 @@ cd atlas</code></pre>
           </table>
         </div>
         <p>Import and call relationships are static analysis results, not runtime traces. Calls are reported only where the analyzer can resolve them; missing call edges alone do not prove that a call does not exist.</p>
+        <p>Next, <a href="#change-loop">try the change loop in the disposable fixture</a> or <a href="#import">export a repository graph</a>.</p>
       </section>
 
       <section class="section" id="change-loop" aria-labelledby="change-loop-title">
